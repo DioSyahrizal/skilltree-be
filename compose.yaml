@@ -1,0 +1,35 @@
+# Local development database only.
+# Credentials come from .env (see .env.example); they are dev-only, not production secrets.
+name: skilltree
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: skilltree-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-skilltree}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-skilltree}
+      POSTGRES_DB: ${POSTGRES_DB:-skilltree}
+      # Keep the server clock in UTC so timestamp defaults match the UTC
+      # convention in docs/DATABASE.md.
+      TZ: UTC
+    ports:
+      # Host port is configurable to avoid clashing with a local Postgres.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Postgres 18 keeps PGDATA in /var/lib/postgresql/18/docker, so the
+      # volume mounts one level up (/var/lib/postgresql). Mounting
+      # /var/lib/postgresql/data no longer works on 18+.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-skilltree} -d ${POSTGRES_DB:-skilltree}
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  postgres-data:
