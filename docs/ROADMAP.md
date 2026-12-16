@@ -14,10 +14,10 @@ Tasks:
 - [x] Initialize NestJS with TypeScript.
 - [x] Configure yarn and Node version.
 - [x] Add formatting and linting.
-- [ ] Add environment configuration and validation.
-- [ ] Add Docker Compose for local PostgreSQL.
-- [ ] Add Prisma and initial migration.
-- [ ] Add health endpoints.
+- [x] Add environment configuration and validation.
+- [x] Add Docker Compose for local PostgreSQL.
+- [x] Add Prisma and initial migration.
+- [x] Add health endpoints.
 - [ ] Add CI for lint, typecheck, and tests.
 - [ ] Document local setup.
 

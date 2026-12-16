@@ -68,8 +68,8 @@ Notes:
   `yarn db:down` is non-destructive.
 - The container publishes Postgres only on `localhost`; do not expose it
   publicly (see `docs/ARCHITECTURE.md`).
-- Migrations are not created yet by design. Run `yarn prisma:migrate` after
-  adding models to `prisma/schema.prisma`.
+- Applied migrations live in `prisma/migrations/` and are never edited.
+  Add new models to `prisma/schema.prisma` and run `yarn prisma:migrate`.
 
 ### Using Prisma
 
@@ -95,6 +95,36 @@ edit it.
 4. Review the generated SQL, then commit the migration folder.
 
 `yarn test:e2e` boots the real module graph, so run `yarn db:up` first.
+
+## Health and errors
+
+```bash
+curl http://localhost:3000/api/v1/health/live    # process liveness, no DB access
+curl http://localhost:3000/api/v1/health/ready   # 200 with DB up, 503 when unreachable
+```
+
+Every error response (including validation, unknown routes, and unexpected
+failures) uses the shape from `docs/API.md` §2:
+
+```json
+{
+  "statusCode": 404,
+  "code": "NOT_FOUND",
+  "message": "User 123 not found",
+  "timestamp": "2026-01-01T12:00:00.000Z",
+  "path": "/api/v1/users/123"
+}
+```
+
+- Validation failures return `code: "VALIDATION_FAILED"` and the Zod issues in
+  `details.errors`.
+- Unhandled errors return `500` / `INTERNAL_SERVER_ERROR` without internals.
+- For a domain-specific code, throw an `HttpException` with a payload:
+  `throw new ConflictException({ message: '...', code: 'SKILL_DEPENDENCY_CYCLE', details: {...} })`.
+
+Environment variables are validated at boot by `src/config/env.schema.ts`;
+the app refuses to start if `DATABASE_URL` is missing or `PORT` is invalid.
+The global filter lives in `src/common/filters/all-exceptions.filter.ts`.
 
 ## Compile and run the project
 
