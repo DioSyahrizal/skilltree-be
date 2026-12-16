@@ -18,7 +18,7 @@ Tasks:
 - [x] Add Docker Compose for local PostgreSQL.
 - [x] Add Prisma and initial migration.
 - [x] Add health endpoints.
-- [ ] Add CI for lint, typecheck, and tests.
+- [x] Add CI for lint, typecheck, and tests.
 - [ ] Document local setup.
 
 Acceptance:
