@@ -1,0 +1,81 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Never run two deploys at once; superseded pull request runs are cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Typecheck, lint, test & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: skilltree
+          POSTGRES_PASSWORD: skilltree
+          POSTGRES_DB: skilltree
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U skilltree -d skilltree"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # There is no .env on CI; AppModule validates DATABASE_URL at boot and
+      # the e2e tests need a reachable database.
+      DATABASE_URL: postgresql://skilltree:skilltree@localhost:5432/skilltree?schema=public
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: yarn
+
+      - run: yarn install --frozen-lockfile
+      - run: yarn typecheck
+      - run: yarn lint
+      - run: yarn test
+      # e2e tests boot the real AppModule against the postgres service.
+      - run: yarn prisma migrate deploy
+      - run: yarn test:e2e
+      - run: yarn build
+
+  # deploy:
+  #   name: Deploy to Contabo VM
+  #   needs: test
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 15
+
+  #   steps:
+  #     - name: Deploy via SSH
+  #       uses: appleboy/ssh-action@v1
+  #       with:
+  #         host: ${{ secrets.VM_HOST }}
+  #         username: ${{ secrets.VM_USER }}
+  #         key: ${{ secrets.VM_SSH_KEY }}
+  #         command_timeout: 10m
+  #         script: |
+  #           set -e
+  #           cd app/finance-recap-nest/
+  #           git pull --ff-only origin main
+  #           yarn install --frozen-lockfile
+  #           yarn build
+  #           # A failed migration stops here, leaving the running API untouched.
+  #           node dist/cli/migrate.js
+  #           pm2 startOrReload ecosystem.config.cjs --update-env
+  #           pm2 save
